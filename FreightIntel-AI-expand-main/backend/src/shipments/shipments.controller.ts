@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ShipmentsService } from './shipments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RequirePermission } from '../auth/permissions.decorator';
+import { CreateShipmentDto, UpdateShipmentDto } from '../common/dto/mutation.dto';
 
 @Controller('shipments')
 export class ShipmentsController {
@@ -42,19 +43,12 @@ export class ShipmentsController {
   @Post()
   async create(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body()
-    body: {
-      customerName: string;
-      type: string;
-      origin: string;
-      destination: string;
-      container?: string;
-      etd?: string;
-      eta?: string;
-    },
+    @Body() body: CreateShipmentDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.shipments.create(companyId, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.shipments.create(companyId, body, actor);
   }
 
   @RequirePermission('SHIPMENT_UBAH')
@@ -62,9 +56,11 @@ export class ShipmentsController {
   async update(
     @Headers('x-company-id') companyHeader: string | undefined,
     @Param('id') id: string,
-    @Body() body: any,
+    @Body() body: UpdateShipmentDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.shipments.update(companyId, id, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.shipments.update(companyId, id, body, actor);
   }
 }

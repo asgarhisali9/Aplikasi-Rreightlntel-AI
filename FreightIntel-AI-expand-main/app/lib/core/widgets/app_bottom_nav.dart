@@ -34,12 +34,10 @@ class AppBottomNav extends StatelessWidget {
           child: Row(
             children: [
               _item(0, IconsaxPlusBold.element_3,
-                  IconsaxPlusLinear.element_3, 'Dashboard'),
+                  IconsaxPlusLinear.element_3, 'Beranda'),
               _item(1, IconsaxPlusBold.truck,
-                  IconsaxPlusLinear.truck, 'Shipments'),
-              _item(2, IconsaxPlusBold.empty_wallet,
-                  IconsaxPlusLinear.empty_wallet, 'Finance'),
-              _item(3, IconsaxPlusBold.lamp_charge,
+                  IconsaxPlusLinear.truck, 'Operasi'),
+              _item(2, IconsaxPlusBold.lamp_charge,
                   IconsaxPlusLinear.lamp_charge, 'Insight'),
             ],
           ),

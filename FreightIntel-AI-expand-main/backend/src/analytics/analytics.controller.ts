@@ -1,7 +1,13 @@
-import { Body, Controller, Get, Headers, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Patch, Post, Req } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RequirePermission } from '../auth/permissions.decorator';
+import {
+  CreateBranchDto,
+  CreateCustomFieldDto,
+  InviteUserDto,
+  UpdateCompanyDto,
+} from '../common/dto/mutation.dto';
 
 @Controller()
 export class AnalyticsController {
@@ -64,39 +70,47 @@ export class AnalyticsController {
   @Patch('settings/company')
   async updateCompany(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body() body: any,
+    @Body() body: UpdateCompanyDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.analytics.updateCompany(companyId, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.analytics.updateCompany(companyId, body, actor);
   }
 
   @RequirePermission('PENGATURAN_BUAT')
   @Post('settings/branches')
   async createBranch(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body() body: { name: string; city: string },
+    @Body() body: CreateBranchDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.analytics.createBranch(companyId, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.analytics.createBranch(companyId, body, actor);
   }
 
   @RequirePermission('PENGATURAN_BUAT')
   @Post('settings/users')
   async inviteUser(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body() body: { name: string; email: string; roleName?: string; branchName?: string },
+    @Body() body: InviteUserDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.analytics.inviteUser(companyId, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.analytics.inviteUser(companyId, body, actor);
   }
 
   @RequirePermission('PENGATURAN_BUAT')
   @Post('settings/custom-fields')
   async createCustomField(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body() body: { name: string; targetModule: string; fieldType: string; isRequired?: boolean },
+    @Body() body: CreateCustomFieldDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.analytics.createCustomField(companyId, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.analytics.createCustomField(companyId, body, actor);
   }
 }

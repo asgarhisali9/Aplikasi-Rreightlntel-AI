@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import '../../core/theme/app_theme.dart';
@@ -47,6 +48,15 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
 
   bool get _isRevenue => widget.type == FinanceEntryType.revenue;
 
+  List<Shipment> get _uniqueShipments {
+    final seen = <String>{};
+    return _shipments.where((shipment) {
+      if (seen.contains(shipment.id)) return false;
+      seen.add(shipment.id);
+      return true;
+    }).toList(growable: false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -76,8 +86,18 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
   }
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   String _fmt(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
@@ -96,13 +116,17 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
   /// - Jika USD/SGD: input dalam ribuan mata uang asal (mis. 5 = USD 5.000)
   ///   atau nominal langsung, dikonversi dengan kurs ke juta IDR.
   int get _baseIdrJt {
-    final raw = double.tryParse(_dpp.text.trim().replaceAll(',', '.')) ?? 0;
-    if (_currency == 'IDR') return raw.round();
+    final raw =
+        Decimal.tryParse(_dpp.text.trim().replaceAll(',', '.')) ?? Decimal.zero;
+    if (_currency == 'IDR') {
+      return raw.toBigInt().toInt();
+    }
     final rate = int.tryParse(_rate.text.trim()) ?? _defaultRates[_currency]!;
-    // Jika user mengetik <= 500 (mis. 10 = 10 ribu USD), konversi dari ribuan;
-    // jika > 500 (mis. 10000 USD), konversi langsung ke juta IDR.
-    final fullForeign = raw <= 500 ? raw * 1000 : raw;
-    return ((fullForeign * rate) / 1000000).round().clamp(1, 999999);
+    final fullForeign = raw <= Decimal.fromInt(500)
+        ? raw * Decimal.fromInt(1000)
+        : raw;
+    final rupiahJt = (fullForeign * Decimal.fromInt(rate)).shift(-6);
+    return rupiahJt.toBigInt().toInt().clamp(1, 999999);
   }
 
   void _save() {
@@ -117,23 +141,25 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
     final invNo = _invoiceNo.text.trim().isEmpty
         ? 'INV/2610/${DateTime.now().millisecondsSinceEpoch % 1000}'
         : _invoiceNo.text.trim();
-    Navigator.of(context).pop(Invoice(
-      invNo,
-      '${_category.text.trim()}$curNote · ${_fmt(_date)}',
-      '$sign Rp $dppJt jt',
-      _paid ? 'PAID' : 'UNPAID',
-      _paid,
-      type: widget.type,
-      counterparty: _party.text.trim(),
-      shipmentNo: _shipmentNo,
-      category: _category.text.trim(),
-      invoiceDate: _date,
-      dppRupiah: dppJt,
-      ppnRupiah: ppn,
-      paidRupiah: _paid ? dppJt : 0,
-      currency: _currency,
-      exchangeRate: rate,
-    ));
+    Navigator.of(context).pop(
+      Invoice(
+        invNo,
+        '${_category.text.trim()}$curNote · ${_fmt(_date)}',
+        '$sign Rp $dppJt jt',
+        _paid ? 'PAID' : 'UNPAID',
+        _paid,
+        type: widget.type,
+        counterparty: _party.text.trim(),
+        shipmentNo: _shipmentNo,
+        category: _category.text.trim(),
+        invoiceDate: _date,
+        dppRupiah: dppJt,
+        ppnRupiah: ppn,
+        paidRupiah: _paid ? dppJt : 0,
+        currency: _currency,
+        exchangeRate: rate,
+      ),
+    );
   }
 
   @override
@@ -163,17 +189,17 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
                           child: _field('No. Invoice', _invoiceNo),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(
-                          flex: 4,
-                          child: _datePickerField(),
-                        ),
+                        Expanded(flex: 4, child: _datePickerField()),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _field(_isRevenue ? 'Customer penagih' : 'Vendor', _party,
-                        hint: _isRevenue
-                            ? 'mis. PT Garuda Trading'
-                            : 'mis. Meratus Line'),
+                    _field(
+                      _isRevenue ? 'Customer penagih' : 'Vendor',
+                      _party,
+                      hint: _isRevenue
+                          ? 'mis. PT Garuda Trading'
+                          : 'mis. Meratus Line',
+                    ),
                     const SizedBox(height: 14),
                     _label('Tautkan ke Shipment (opsional)'),
                     const SizedBox(height: 6),
@@ -183,24 +209,31 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
                       hint: const Text('Tanpa shipment'),
                       items: [
                         const DropdownMenuItem(
-                            value: null, child: Text('Tanpa shipment')),
-                        for (final s in _shipments)
+                          value: null,
+                          child: Text('Tanpa shipment'),
+                        ),
+                        for (final s in _uniqueShipments)
                           DropdownMenuItem(
-                              value: s.id,
-                              child: Text('${s.id} · ${s.route}')),
+                            value: s.id,
+                            child: Text('${s.id} · ${s.route}'),
+                          ),
                       ],
                       onChanged: (v) => setState(() => _shipmentNo = v),
                     ),
                     const SizedBox(height: 14),
-                    _field('Kategori', _category,
-                        hint: 'mis. Ocean Freight, Handling, THC'),
+                    _field(
+                      'Kategori',
+                      _category,
+                      hint: 'mis. Ocean Freight, Handling, THC',
+                    ),
                     const SizedBox(height: 16),
                     _label('Mata uang (BR-05)'),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        for (final c in _currencies) ...[
-                          if (c != _currencies.first) const SizedBox(width: 8),
+                        for (final c in _currencies)
                           Pressable(
                             onTap: () => setState(() {
                               _currency = c;
@@ -212,37 +245,35 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
                               duration: const Duration(milliseconds: 160),
                               curve: kEaseOut,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 9),
+                                horizontal: 16,
+                                vertical: 9,
+                              ),
                               decoration: BoxDecoration(
                                 color: _currency == c
                                     ? AppColors.ink
                                     : AppColors.surface,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadii.pill),
-                                boxShadow:
-                                    _currency == c ? null : AppShadows.soft,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.pill,
+                                ),
+                                boxShadow: _currency == c
+                                    ? null
+                                    : AppShadows.soft,
                               ),
-                              child: Text(c,
-                                  style: TextStyle(
-                                      color: _currency == c
-                                          ? Colors.white
-                                          : AppColors.muted,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700)),
+                              child: Text(
+                                c,
+                                style: TextStyle(
+                                  color: _currency == c
+                                      ? Colors.white
+                                      : AppColors.muted,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
-                        ],
                       ],
                     ),
-                    if (_currency != 'IDR') ...[
-                      const SizedBox(height: 14),
-                      _field(
-                        'Kurs $_currency ke IDR',
-                        _rate,
-                        number: true,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ],
+                    if (_currency != 'IDR') _foreignCurrencyFields(),
                     const SizedBox(height: 14),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,44 +303,32 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
                         ),
                       ],
                     ),
-                    if (_currency != 'IDR' && _dpp.text.trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: AppColors.greenSoft,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Ekuivalen base IDR: Rp $_baseIdrJt jt (kurs Rp ${_rate.text}/$_currency)',
-                          style: const TextStyle(
-                              color: AppColors.greenInk,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
+                    if (_currency != 'IDR' && _dpp.text.trim().isNotEmpty)
+                      _equivalentBaseWidget(),
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       activeThumbColor: AppColors.ink,
-                      title: const Text('Sudah lunas',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                              color: AppColors.ink)),
+                      title: const Text(
+                        'Sudah lunas',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: AppColors.ink,
+                        ),
+                      ),
                       subtitle: const Text(
-                          'Jika belum lunas, otomatis masuk daftar piutang/hutang.',
-                          style:
-                              TextStyle(fontSize: 12, color: AppColors.muted)),
+                        'Jika belum lunas, otomatis masuk daftar piutang/hutang.',
+                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
                       value: _paid,
                       onChanged: (v) => setState(() => _paid = v),
                     ),
                     const SizedBox(height: 10),
                     const DemoNote(
-                        text:
-                            'Profit dihitung dari nilai sebelum pajak (DPP); PPN dicatat terpisah sesuai BR-03.'),
+                      text:
+                          'Profit dihitung dari nilai sebelum pajak (DPP); PPN dicatat terpisah sesuai BR-03.',
+                    ),
                   ],
                 ),
               ),
@@ -325,12 +344,17 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
                     foregroundColor: AppColors.ink,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.pill)),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
                   ),
                   onPressed: _save,
-                  child: const Text('Simpan transaksi',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                  child: const Text(
+                    'Simpan transaksi',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -341,42 +365,53 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
   }
 
   Widget _datePickerField() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _label('Tanggal'),
-          const SizedBox(height: 6),
-          Pressable(
-            onTap: _pickDate,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadii.input),
-              ),
-              child: Row(
-                children: [
-                  const Icon(IconsaxPlusLinear.calendar_1,
-                      size: 16, color: AppColors.muted),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(_fmt(_date),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13.5,
-                            color: AppColors.ink,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-            ),
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _label('Tanggal'),
+      const SizedBox(height: 6),
+      Pressable(
+        onTap: _pickDate,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.input),
           ),
-        ],
-      );
+          child: Row(
+            children: [
+              const Icon(
+                IconsaxPlusLinear.calendar_1,
+                size: 16,
+                color: AppColors.muted,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _fmt(_date),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 
-  Widget _label(String t) => Text(t,
-      style: const TextStyle(
-          color: AppColors.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w700));
+  Widget _label(String t) => Text(
+    t,
+    style: const TextStyle(
+      color: AppColors.inkSoft,
+      fontSize: 12.5,
+      fontWeight: FontWeight.w700,
+    ),
+  );
 
   Widget _field(
     String label,
@@ -385,35 +420,70 @@ class _RecordTransactionScreenState extends State<RecordTransactionScreen> {
     bool number = false,
     bool required = true,
     ValueChanged<String>? onChanged,
-  }) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _label(label),
-          const SizedBox(height: 6),
-          TextFormField(
-            controller: c,
-            keyboardType: number ? TextInputType.number : TextInputType.text,
-            onChanged: onChanged,
-            style: const TextStyle(color: AppColors.ink, fontSize: 14),
-            decoration: _dec(hint: hint ?? label),
-            validator: required
-                ? (v) =>
-                    (v == null || v.trim().isEmpty) ? '$label wajib diisi' : null
-                : null,
-          ),
-        ],
-      );
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _label(label),
+      const SizedBox(height: 6),
+      TextFormField(
+        controller: c,
+        keyboardType: number ? TextInputType.number : TextInputType.text,
+        onChanged: onChanged,
+        style: const TextStyle(color: AppColors.ink, fontSize: 14),
+        decoration: _dec(hint: hint ?? label),
+        validator: required
+            ? (v) =>
+                  (v == null || v.trim().isEmpty) ? '$label wajib diisi' : null
+            : null,
+      ),
+    ],
+  );
 
   InputDecoration _dec({String? hint}) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: AppColors.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: BorderSide.none,
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadii.input),
+      borderSide: BorderSide.none,
+    ),
+  );
+
+  Widget _foreignCurrencyFields() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 14),
+      _field(
+        'Kurs $_currency ke IDR',
+        _rate,
+        number: true,
+        onChanged: (_) => setState(() {}),
+      ),
+    ],
+  );
+
+  Widget _equivalentBaseWidget() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: AppColors.greenSoft,
+          borderRadius: BorderRadius.circular(10),
         ),
-      );
+        child: Text(
+          'Ekuivalen base IDR: Rp $_baseIdrJt jt (kurs Rp ${_rate.text}/$_currency)',
+          style: const TextStyle(
+            color: AppColors.greenInk,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ],
+  );
 }

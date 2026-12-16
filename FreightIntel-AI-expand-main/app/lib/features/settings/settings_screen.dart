@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import '../../core/illustrations.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/pressable.dart';
@@ -160,12 +161,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         () => _open(const CustomFieldsScreen())),
                   ]),
                   const SizedBox(height: 24),
+                  Text('Tampilan', style: numStyle(size: 15)),
+                  const SizedBox(height: 10),
+                  AnimatedBuilder(
+                    animation: ThemeController.instance,
+                    builder: (context, _) {
+                      final mode = ThemeController.instance.mode;
+                      return Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(AppRadii.tile),
+                          boxShadow: AppShadows.soft,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _themeOption(
+                                context,
+                                icon: Icons.light_mode_outlined,
+                                label: 'Terang',
+                                selected: mode == ThemeMode.light,
+                                onTap: () => ThemeController.instance
+                                    .setMode(ThemeMode.light),
+                              ),
+                            ),
+                            Expanded(
+                              child: _themeOption(
+                                context,
+                                icon: Icons.dark_mode_outlined,
+                                label: 'Gelap',
+                                selected: mode == ThemeMode.dark,
+                                onTap: () => ThemeController.instance
+                                    .setMode(ThemeMode.dark),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 24),
                   Pressable(
                     semanticLabel: 'Keluar dari sesi demo',
-                    onTap: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (route) => false,
-                    ),
+                    onTap: () async {
+                      await ApiClient.instance.logout();
+                      if (!context.mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (route) => false,
+                      );
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       alignment: Alignment.center,
@@ -294,6 +340,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Icon(IconsaxPlusLinear.arrow_right_3,
                   size: 16, color: AppColors.muted),
+            ],
+          ),
+        ),
+      );
+
+  Widget _themeOption(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) =>
+      Pressable(
+        semanticLabel: 'Mode $label',
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.ink : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon,
+                  size: 18,
+                  color: selected ? AppColors.lime : AppColors.muted),
+              const SizedBox(width: 8),
+              Text(label,
+                  style: TextStyle(
+                    color: selected ? Colors.white : AppColors.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  )),
             ],
           ),
         ),

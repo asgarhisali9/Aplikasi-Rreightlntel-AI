@@ -24,6 +24,12 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
   bool _berubah = false;
 
   static const _modes = ['Ocean Freight', 'Air Freight', 'Trucking', 'Handling'];
+  static const _modeLabels = {
+    'Ocean Freight': 'Kapal Laut',
+    'Air Freight': 'Pesawat Udara',
+    'Trucking': 'Truk',
+    'Handling': 'Penanganan',
+  };
 
   @override
   void initState() {
@@ -81,7 +87,7 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.tile)),
-        title: Text(_arsip ? 'Kembalikan dari arsip?' : 'Arsipkan shipment?',
+        title: Text(_arsip ? 'Kembalikan dari arsip?' : 'Arsipkan pengiriman?',
             style: numStyle(size: 16)),
         content: Text(
             _arsip
@@ -107,6 +113,19 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
     if (ya == true) setState(() => (_arsip = !_arsip, _berubah = true));
   }
 
+  String _modeLabel(String mode) => _modeLabels[mode] ?? mode;
+
+  String _statusLabel(String status) => switch (status) {
+        'Booking' => 'Pemesanan',
+        'In Transit' => 'Dalam Perjalanan',
+        'Arrived' => 'Tiba',
+        'Customs' => 'Proses Kepabeanan',
+        'Delivered' => 'Dikirim',
+        'Completed' => 'Selesai',
+        'Cancelled' => 'Dibatalkan',
+        _ => status,
+      };
+
   @override
   Widget build(BuildContext context) {
     final idx = kShipmentStatuses.indexOf(_status);
@@ -115,7 +134,7 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            ScreenHeader('Ubah shipment', subtitle: widget.shipment.id),
+            ScreenHeader('Ubah pengiriman', subtitle: widget.shipment.id),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -123,7 +142,7 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
                   Text('Status', style: numStyle(size: 15)),
                   const SizedBox(height: 4),
                   const Text(
-                      'Urutan siklus: Booking sampai Completed. Ketuk untuk pindah status.',
+                      'Urutan siklus: Pemesanan sampai Selesai. Ketuk untuk pindah status.',
                       style: TextStyle(
                           color: AppColors.muted, fontSize: 12, height: 1.4)),
                   const SizedBox(height: 12),
@@ -142,9 +161,9 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Text('Data shipment', style: numStyle(size: 15)),
+                  Text('Data pengiriman', style: numStyle(size: 15)),
                   const SizedBox(height: 10),
-                  _field('Customer', _client),
+                  _field('Pelanggan', _client),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -190,7 +209,7 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
                               boxShadow:
                                   _type == m ? null : AppShadows.soft,
                             ),
-                            child: Text(m,
+                            child: Text(_modeLabel(m),
                                 style: TextStyle(
                                     color: _type == m
                                         ? Colors.white
@@ -223,8 +242,8 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
                               children: [
                                 Text(
                                     _arsip
-                                        ? 'Shipment diarsipkan'
-                                        : 'Arsipkan shipment',
+                                        ? 'Pengiriman diarsipkan'
+                                        : 'Arsipkan pengiriman',
                                     style: const TextStyle(
                                         color: AppColors.loss,
                                         fontSize: 13.5,
@@ -283,7 +302,7 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
     final kini = i == aktif;
     return Pressable(
       scale: 0.98,
-      semanticLabel: 'Set status $s',
+      semanticLabel: 'Setel status ${_statusLabel(s)}',
       onTap: () => _setStatus(s),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
@@ -317,7 +336,7 @@ class _EditShipmentScreenState extends State<EditShipmentScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(s,
+              child: Text(_statusLabel(s),
                   style: TextStyle(
                       color: kini
                           ? AppColors.ink

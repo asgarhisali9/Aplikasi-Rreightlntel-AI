@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import * as bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'crypto';
 
 @Injectable()
 export class AnalyticsService {
@@ -208,6 +210,7 @@ export class AnalyticsService {
       baseCurrency?: string;
       vatRate?: number;
     },
+    actor: { name: string; role: string },
   ) {
     const updated = await this.prisma.company.update({
       where: { id: companyId },
@@ -222,8 +225,8 @@ export class AnalyticsService {
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Hendra Wijaya',
-        actorRole: 'Owner',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'COMPANY',
         entityId: companyId,
         action: 'Memperbarui profil perusahaan',
@@ -236,6 +239,7 @@ export class AnalyticsService {
   async createBranch(
     companyId: string,
     dto: { name: string; city: string },
+    actor: { name: string; role: string },
   ) {
     const code = `${(dto.city || 'CBG').slice(0, 3).toUpperCase()}-${Date.now() % 100}`;
     const branch = await this.prisma.branch.create({
@@ -250,8 +254,8 @@ export class AnalyticsService {
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Hendra Wijaya',
-        actorRole: 'Owner',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'BRANCH',
         entityId: branch.id,
         action: 'Menambah cabang baru',
@@ -264,41 +268,49 @@ export class AnalyticsService {
   async inviteUser(
     companyId: string,
     dto: { name: string; email: string; roleName?: string; branchName?: string },
+    actor: { name: string; role: string },
   ) {
-    let role = await this.prisma.role.findFirst({
-      where: { companyId, name: dto.roleName || 'Staff' },
+    const role = await this.prisma.role.findUnique({
+      where: {
+        companyId_name: { companyId, name: dto.roleName || 'Staff' },
+      },
     });
     if (!role) {
-      role = await this.prisma.role.findFirst({ where: { companyId } });
+      throw new BadRequestException('Peran yang dipilih tidak tersedia di perusahaan ini.');
     }
+    const activationToken = randomBytes(32).toString('hex');
+    const pendingPasswordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
     const user = await this.prisma.user.create({
       data: {
         companyId,
-        roleId: role!.id,
+        roleId: role.id,
         name: dto.name.trim(),
-        email: dto.email.trim() || `staff.${Date.now() % 1000}@nusantara.co.id`,
-        passwordHash: 'demo-invited',
+        email: dto.email.trim().toLowerCase(),
+        passwordHash: pendingPasswordHash,
+        activationTokenHash: createHash('sha256').update(activationToken).digest('hex'),
+        activationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
         branchName: dto.branchName || 'Kantor Pusat',
-        isActive: true,
+        isActive: false,
       },
     });
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Hendra Wijaya',
-        actorRole: 'Owner',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'USER',
         entityId: user.id,
         action: 'Mengundang pengguna baru',
         target: `${user.name} (${user.email})`,
       },
     });
-    return user;
+    return { ...user, activationToken };
   }
 
   async createCustomField(
     companyId: string,
     dto: { name: string; targetModule: string; fieldType: string; isRequired?: boolean },
+    actor: { name: string; role: string },
   ) {
     const cf = await this.prisma.customField.create({
       data: {
@@ -312,8 +324,8 @@ export class AnalyticsService {
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Hendra Wijaya',
-        actorRole: 'Owner',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'CUSTOM_FIELD',
         entityId: cf.id,
         action: 'Menambah custom field',

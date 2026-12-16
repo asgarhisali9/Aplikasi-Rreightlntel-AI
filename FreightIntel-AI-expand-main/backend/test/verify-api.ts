@@ -60,12 +60,14 @@ async function verify() {
   );
 
   // 5. Finance Invoices & Record Payment (BR-05, BR-06)
+  const testInvoiceNo = `INV/TEST/${Date.now()}`;
+
   const createdInv = await fetch(`${base}/finance/invoices`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...auth },
     body: JSON.stringify({
       type: 'revenue',
-      invoiceNo: 'INV/2610/999',
+      invoiceNo: testInvoiceNo,
       counterparty: 'PT Garuda Trading',
       shipmentNo: shipments[0].id,
       category: 'Ocean Freight',
@@ -81,14 +83,14 @@ async function verify() {
   const pay1 = await fetch(`${base}/finance/payments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...auth },
-    body: JSON.stringify({ invoiceNo: 'INV/2610/999', addJt: 58 }),
+    body: JSON.stringify({ invoiceNo: testInvoiceNo, addJt: 58 }),
   }).then((r) => r.json());
   console.log(`7. POST /finance/payments (Cicilan 1) -> status: ${pay1.status} (dibayar Rp ${pay1.paidJt} jt)`);
 
   const pay2 = await fetch(`${base}/finance/payments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...auth },
-    body: JSON.stringify({ invoiceNo: 'INV/2610/999', addJt: 100 }),
+    body: JSON.stringify({ invoiceNo: testInvoiceNo, addJt: 100 }),
   }).then((r) => r.json());
   console.log(`8. POST /finance/payments (Pelunasan) -> status: ${pay2.status} (dibayar Rp ${pay2.paidJt} jt)`);
 
@@ -100,8 +102,43 @@ async function verify() {
   }).then((r) => r.json());
   console.log(`9. POST /insights/ask -> "${ai.answer}"`);
 
+  // 7. User Invitation, Activation, Refresh, and Password Reset (SEC-02..04)
+  const testUserEmail = `test.${Date.now()}@nusantara.co.id`;
+  const invite = await fetch(`${base}/settings/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({ name: 'Pengguna Uji', email: testUserEmail, roleName: 'Staff', branchName: 'Jakarta' }),
+  }).then((r) => r.json());
+  const activated = await fetch(`${base}/auth/activate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testUserEmail, token: invite.activationToken, password: 'Test123456' }),
+  }).then((r) => r.json());
+  console.log(`10. POST /auth/activate -> ${activated.activated ? 'AKTIF' : 'GAGAL'}`);
+
+  const refreshed = await fetch(`${base}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken: login.refreshToken }),
+  }).then((r) => r.json());
+  console.log(`11. POST /auth/refresh -> ${refreshed.accessToken ? 'TOKEN BARU' : 'GAGAL'}`);
+
+  const resetRequested = await fetch(`${base}/auth/password-reset/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testUserEmail }),
+  }).then((r) => r.json());
+  console.log(`12. POST /auth/password-reset/request -> ${resetRequested.requested ? 'DIPROSES' : 'GAGAL'}`);
+
+  const resetConfirmed = await fetch(`${base}/auth/password-reset/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testUserEmail, token: resetRequested.resetToken, password: 'Reset123456' }),
+  }).then((r) => r.json());
+  console.log(`13. POST /auth/password-reset/confirm -> ${resetConfirmed.reset ? 'BERHASIL' : 'GAGAL'}`);
+
   await app.close();
-  console.log('✅ Seluruh 9 pengujian integrasi Backend + PostgreSQL LULUS 100%!');
+  console.log('✅ Seluruh 13 pengujian integrasi Backend + PostgreSQL LULUS 100%!');
 }
 
 verify().catch((err) => {

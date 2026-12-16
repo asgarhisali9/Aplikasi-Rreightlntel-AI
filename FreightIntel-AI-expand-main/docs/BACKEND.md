@@ -37,7 +37,7 @@ backend/
 | `GET` | `/api/v1/health` | Status koneksi database & jumlah record utama |
 | `POST` | `/api/v1/auth/login` | Login (`bcrypt` + `JWT`), mengembalikan profil user, perusahaan, dan daftar kode izin RBAC (`SEC-01`, `FR-USR-02..04`) |
 | `GET` | `/api/v1/auth/me` | Profil pengguna & perusahaan aktif |
-| `GET` | `/api/v1/dashboard?period=daily\|monthly\|yearly` | Ringkasan Revenue, Cost, Gross Profit, Margin, Piutang (`BR-07`), Hutang (`BR-07`), PPN Keluaran/Masukan (`BR-12`), tren 6 bulan, dan sorotan shipment (`FR-DSH-01..04`) |
+| `GET` | `/api/v1/dashboard?period=daily\|monthly\|yearly` | Ringkasan Revenue, Cost, Gross Profit, Margin, Piutang (`BR-07`), Hutang (`BR-07`), PPN Keluaran/Masukan (`BR-03`, `BR-12`), tren 6 bulan, dan sorotan shipment (`FR-DSH-01..04`) |
 | `GET` | `/api/v1/shipments` | Daftar shipment berpaginasi + filter status + pencarian + P&L otomatis (`FR-SHP-03`, `BR-01..03`) |
 | `GET` | `/api/v1/shipments/:id/pnl` | Rincian laba-rugi shipment beserta daftar item revenue & cost (`FR-SHP-04`, `FR-PRF-01..03`) |
 | `POST` | `/api/v1/shipments` | Buat shipment baru (nomor unik otomatis, kontainer, ETD/ETA, audit log `FR-SHP-01..02`) |
@@ -228,3 +228,16 @@ Hasil: keenam bulan terisi pendapatan **dan** biaya, margin kembali wajar
 **Sebelum seed dijalankan, basis data dicadangkan** ke `backup/*.sql`
 (`pg_dump`, 18 tabel). Folder `backup/` di-gitignore. Seed menghapus seluruh
 tabel, jadi selalu cadangkan dulu.
+
+## 12. Perbaikan hardening 13 Desember 2026
+- `GET /auth/me` kini membaca pengguna dari JWT subject (`sub`) dan menolak mismatch perusahaan; tidak lagi memakai `findFirst`.
+- Login publik menolak payload tanpa email atau password dan tidak lagi menggunakan kredensial demo bawaan.
+- `JWT_SECRET` wajib tersedia pada mode production dan tidak boleh memakai secret bawaan.
+- ValidationPipe global mengaktifkan whitelist, transform, dan penolakan field tidak dikenal.
+- CORS produksi dibatasi oleh `CORS_ORIGINS`; bila tidak dikonfigurasi CORS production ditutup.
+- Pembayaran mengirim nominal ke atas dan menolak pembayaran yang melebihi sisa invoice untuk Revenue maupun Cost.
+
+## Changelog
+- 2026-12-13 — Hardening autentikasi, identitas sesi, validasi bootstrap, CORS, build backend, dan validasi batas pembayaran.
+- 2026-12-14 — `backend/tsconfig.json` menghapus `baseUrl: "./"` yang sudah deprecated pada TypeScript 6. Build backend diverifikasi dengan `npm run build` dan tetap lulus.
+- 2026-12-14 — Mutasi shipment, invoice/pembayaran, perusahaan, cabang, undangan pengguna, dan custom field memakai DTO + `class-validator`; field tidak dikenal ditolak oleh ValidationPipe. Audit log mengambil nama dan role aktor dari JWT, bukan nama hard-coded. Undangan pengguna tidak lagi menyimpan `demo-invited`; role harus ada pada perusahaan aktif dan akun undangan dibuat nonaktif menunggu aktivasi. Invoice integrasi menggunakan nomor unik agar pengujian berulang tidak menabrak record lama.

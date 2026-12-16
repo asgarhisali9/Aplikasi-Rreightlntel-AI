@@ -320,7 +320,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppRadii.pill)),
                 ),
-                onPressed: () {
+                onPressed: () async {
+                  await ApiClient.instance.logout();
+                  if (!context.mounted) return;
                   Navigator.of(ctx).pop();
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const LoginScreen()),

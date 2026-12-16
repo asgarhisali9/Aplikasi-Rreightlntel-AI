@@ -30,9 +30,20 @@ class StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
           color: c.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Text(status,
+      child: Text(shipmentStatusLabel(status),
           style: TextStyle(
               color: c.fg, fontSize: 11, fontWeight: FontWeight.w700)),
     );
   }
 }
+
+String shipmentStatusLabel(String status) => switch (status) {
+      'Booking' => 'Pemesanan',
+      'In Transit' => 'Dalam Perjalanan',
+      'Arrived' => 'Tiba',
+      'Customs' => 'Proses Kepabeanan',
+      'Delivered' => 'Dikirim',
+      'Completed' => 'Selesai',
+      'Cancelled' => 'Dibatalkan',
+      _ => status,
+    };

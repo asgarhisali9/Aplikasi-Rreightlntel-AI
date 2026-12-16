@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Headers, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Req } from '@nestjs/common';
 import { FinanceService } from './finance.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RequirePermission } from '../auth/permissions.decorator';
+import { CreateInvoiceDto, RecordPaymentDto } from '../common/dto/mutation.dto';
 
 @Controller('finance')
 export class FinanceController {
@@ -21,19 +22,23 @@ export class FinanceController {
   @Post('invoices')
   async create(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body() body: any,
+    @Body() body: CreateInvoiceDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.finance.createInvoice(companyId, body);
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.finance.createInvoice(companyId, body, actor);
   }
 
   @RequirePermission('REVENUE_UBAH', 'COST_UBAH')
   @Post('payments')
   async recordPayment(
     @Headers('x-company-id') companyHeader: string | undefined,
-    @Body() body: { invoiceNo: string; addJt: number },
+    @Body() body: RecordPaymentDto,
+    @Req() req: { user: { sub: string } },
   ) {
     const companyId = await this.prisma.resolveCompanyId(companyHeader);
-    return this.finance.recordPayment(companyId, body.invoiceNo, Number(body.addJt));
+    const actor = await this.prisma.resolveActor(req.user.sub);
+    return this.finance.recordPayment(companyId, body.invoiceNo, Number(body.addJt), actor);
   }
 }

@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../prisma/prisma.service';
 
-const dec = (n: number | string) => new Prisma.Decimal(n);
+const dec = (n: number | string) => new Decimal(n);
 
 @Injectable()
 export class FinanceService {
@@ -102,6 +102,7 @@ export class FinanceService {
       ppnJt?: number;
       paid?: boolean;
     },
+    actor: { name: string; role: string },
   ) {
     const currency = dto.currency || 'IDR';
     const rate = currency === 'IDR' ? 1 : Number(dto.exchangeRate || 15800);
@@ -175,8 +176,8 @@ export class FinanceService {
       await this.prisma.auditLog.create({
         data: {
           companyId,
-          actorName: 'Ratna Kusuma',
-          actorRole: 'Finance',
+          actorName: actor.name,
+          actorRole: actor.role,
           entity: 'REVENUE',
           entityId: created.id,
           action: 'Mencatat invoice pemasukan baru',
@@ -256,8 +257,8 @@ export class FinanceService {
       await this.prisma.auditLog.create({
         data: {
           companyId,
-          actorName: 'Ratna Kusuma',
-          actorRole: 'Finance',
+          actorName: actor.name,
+          actorRole: actor.role,
           entity: 'COST',
           entityId: created.id,
           action: 'Mencatat tagihan biaya vendor',
@@ -290,8 +291,17 @@ export class FinanceService {
    * Catat pembayaran / cicilan bertahap (PRD BR-06):
    * Akumulasi `payments` menentukan status turunan `UNPAID` / `PARTIAL` / `PAID`.
    */
-  async recordPayment(companyId: string, invoiceNo: string, addJt: number) {
-    const addRupiah = Math.max(1, addJt) * 1_000_000;
+  async recordPayment(
+    companyId: string,
+    invoiceNo: string,
+    addJt: number,
+    actor: { name: string; role: string },
+  ) {
+    if (!Number.isFinite(addJt) || addJt <= 0) {
+      throw new BadRequestException('Nominal pembayaran harus lebih besar dari 0.');
+    }
+
+    const addRupiah = addJt * 1_000_000;
 
     const rev = await this.prisma.revenue.findFirst({
       where: { companyId, invoiceNo },
@@ -299,6 +309,18 @@ export class FinanceService {
     });
 
     if (rev) {
+      const existingPaid = rev.payments.reduce(
+        (s, p) => s + Number(p.amountBase),
+        0,
+      );
+      const paidTotal = existingPaid + addRupiah;
+      const invoiceTotal = Number(rev.amountBase);
+      if (paidTotal > invoiceTotal) {
+        throw new BadRequestException(
+          `Pembayaran melebihi sisa invoice sebesar Rp ${Math.max(0, invoiceTotal - existingPaid) / 1_000_000} jt.`,
+        );
+      }
+
       await this.prisma.payment.create({
         data: {
           companyId,
@@ -310,8 +332,6 @@ export class FinanceService {
         },
       });
 
-      const paidTotal =
-        rev.payments.reduce((s, p) => s + Number(p.amountBase), 0) + addRupiah;
       const full = paidTotal >= Number(rev.amountBase);
       const nextStatus = full ? 'PAID' : 'PARTIAL';
 
@@ -323,8 +343,8 @@ export class FinanceService {
       await this.prisma.auditLog.create({
         data: {
           companyId,
-          actorName: 'Ratna Kusuma',
-          actorRole: 'Finance',
+          actorName: actor.name,
+          actorRole: actor.role,
           entity: 'PAYMENT',
           entityId: rev.id,
           action: full ? 'Melunasi invoice piutang' : 'Mencatat cicilan piutang',
@@ -349,6 +369,18 @@ export class FinanceService {
       throw new NotFoundException(`Invoice ${invoiceNo} tidak ditemukan.`);
     }
 
+    const existingPaid = cost.payments.reduce(
+      (s, p) => s + Number(p.amountBase),
+      0,
+    );
+    const paidTotal = existingPaid + addRupiah;
+    const invoiceTotal = Number(cost.amountBase);
+    if (paidTotal > invoiceTotal) {
+      throw new BadRequestException(
+        `Pembayaran melebihi sisa invoice sebesar Rp ${Math.max(0, invoiceTotal - existingPaid) / 1_000_000} jt.`,
+      );
+    }
+
     await this.prisma.payment.create({
       data: {
         companyId,
@@ -360,8 +392,6 @@ export class FinanceService {
       },
     });
 
-    const paidTotal =
-      cost.payments.reduce((s, p) => s + Number(p.amountBase), 0) + addRupiah;
     const full = paidTotal >= Number(cost.amountBase);
     const nextStatus = full ? 'PAID' : 'PARTIAL';
 
@@ -373,8 +403,8 @@ export class FinanceService {
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Ratna Kusuma',
-        actorRole: 'Finance',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'PAYMENT',
         entityId: cost.id,
         action: full ? 'Melunasi tagihan vendor' : 'Mencatat cicilan vendor',

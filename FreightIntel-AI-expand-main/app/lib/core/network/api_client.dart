@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// HTTP client lintas-platform (Android, iOS `.ipa`, & Web/Safari iOS PWA)
 /// berbasis `package:http` menuju backend NestJS (`/api/v1`).
@@ -24,8 +27,11 @@ class ApiClient {
 
   String? _resolvedBase;
   String? accessToken;
+  String? refreshToken;
   String? companyId;
+  final _secureStorage = const FlutterSecureStorage();
   bool lastCallOnline = false;
+  int lastCallStatusCode = 0;
 
   String get currentBaseUrl => _resolvedBase ?? _candidates.first;
 
@@ -37,6 +43,13 @@ class ApiClient {
     }
     var normalized =
         trimmed.endsWith('/') ? trimmed.substring(0, trimmed.length - 1) : trimmed;
+    final uri = Uri.tryParse(normalized);
+    if (uri == null || !uri.hasScheme || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      return;
+    }
+    if (kReleaseMode && uri.scheme != 'https') {
+      return;
+    }
     if (!normalized.endsWith('/api/v1')) {
       normalized = '$normalized/api/v1';
     }
@@ -64,13 +77,18 @@ class ApiClient {
         final res = await http
             .get(uri, headers: headers)
             .timeout(const Duration(seconds: 20));
-        lastCallOnline = true;
+        lastCallOnline = res.statusCode != 0;
+        lastCallStatusCode = res.statusCode;
         if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
           _resolvedBase ??= base;
           return res.bodyBytes;
         }
-        return null; // 401/403 tidak perlu dicoba ke host lain
-      } catch (_) {
+        if (res.statusCode == 403) {
+          throw const ApiForbiddenException(403);
+        }
+        return null; // 401 tidak perlu dicoba ke host lain
+      } catch (error) {
+        if (error is ApiForbiddenException) rethrow;
         continue;
       }
     }
@@ -85,25 +103,60 @@ class ApiClient {
       _request('PATCH', path, body: body);
 
   Future<Map<String, dynamic>?> login(String email, String password) async {
+    final normalizedEmail = email.trim();
+    if (normalizedEmail.isEmpty || password.isEmpty) return null;
+
+    accessToken = null;
+    refreshToken = null;
+    companyId = null;
+
     final res = await post('/auth/login', body: {
-      'email': email.trim().isEmpty ? 'owner@nusantara.co.id' : email.trim(),
-      'password': password.isEmpty ? 'demo1234' : password,
+      'email': normalizedEmail,
+      'password': password,
     });
     if (res is Map<String, dynamic>) {
       accessToken = res['accessToken'] as String?;
+      refreshToken = res['refreshToken'] as String?;
       final user = res['user'];
       if (user is Map<String, dynamic>) {
-        // Backend mengirim perusahaan sebagai objek bersarang
-        // (`user.company.id`). Bentuk datar `user.companyId` tetap diterima
-        // supaya klien lama/baru sama-sama jalan.
         final company = user['company'];
         companyId = company is Map<String, dynamic>
             ? company['id'] as String?
             : user['companyId'] as String?;
       }
+      await _persistSession();
       return res;
     }
     return null;
+  }
+
+  Future<void> _persistSession() async {
+    await _secureStorage.write(key: 'freightintel_access_token', value: accessToken);
+    await _secureStorage.write(key: 'freightintel_refresh_token', value: refreshToken);
+    await _secureStorage.write(key: 'freightintel_company_id', value: companyId);
+  }
+
+  Future<void> restoreSession() async {
+    accessToken = await _secureStorage.read(key: 'freightintel_access_token');
+    refreshToken = await _secureStorage.read(key: 'freightintel_refresh_token');
+    companyId = await _secureStorage.read(key: 'freightintel_company_id');
+  }
+
+  Future<bool> refreshSession() async {
+    if (refreshToken == null || refreshToken!.isEmpty) return false;
+    final res = await post('/auth/refresh', body: {'refreshToken': refreshToken});
+    if (res is! Map<String, dynamic>) return false;
+    accessToken = res['accessToken'] as String?;
+    refreshToken = res['refreshToken'] as String?;
+    await _persistSession();
+    return accessToken != null;
+  }
+
+  Future<void> logout() async {
+    accessToken = null;
+    refreshToken = null;
+    companyId = null;
+    await _secureStorage.deleteAll();
   }
 
   Future<dynamic> _request(
@@ -145,17 +198,31 @@ class ApiClient {
               .timeout(timeout),
           _ => await http.get(uri, headers: headers).timeout(timeout),
         };
+        lastCallOnline = true;
+        lastCallStatusCode = res.statusCode;
         if (res.statusCode >= 200 && res.statusCode < 300) {
           _resolvedBase = base;
-          lastCallOnline = true;
           final text = utf8.decode(res.bodyBytes);
           return text.isEmpty ? null : jsonDecode(text);
         }
-      } catch (_) {
-        // Coba kandidat berikutnya atau jatuh ke offline fallback di repository.
+        if (res.statusCode == 403) {
+          throw const ApiForbiddenException(403);
+        }
+      } catch (error) {
+        if (error is ApiForbiddenException) rethrow;
+        continue;
       }
     }
     lastCallOnline = false;
+    lastCallStatusCode = 0;
     return null;
   }
+}
+
+class ApiForbiddenException implements Exception {
+  final int statusCode;
+  const ApiForbiddenException(this.statusCode);
+
+  @override
+  String toString() => 'Anda tidak memiliki akses ke modul ini.';
 }

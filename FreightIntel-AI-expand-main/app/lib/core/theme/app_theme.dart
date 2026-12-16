@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Token warna brand FreightIntel AI (lihat app/DESIGN.md).
 class AppColors {
@@ -125,6 +126,90 @@ ThemeData buildAppTheme() {
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.bg,
       foregroundColor: AppColors.ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+    ),
+  );
+}
+
+class ThemeController extends ChangeNotifier {
+  ThemeController._() {
+    _load();
+  }
+  static final instance = ThemeController._();
+
+  ThemeMode _mode = ThemeMode.light;
+  ThemeMode get mode => _mode;
+
+  bool get isDark => _mode == ThemeMode.dark;
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('theme_mode');
+    if (saved == 'dark') {
+      _mode = ThemeMode.dark;
+    } else if (saved == 'system') {
+      _mode = ThemeMode.system;
+    } else {
+      _mode = ThemeMode.light;
+    }
+    notifyListeners();
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    _mode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'theme_mode',
+      mode == ThemeMode.dark
+          ? 'dark'
+          : mode == ThemeMode.system
+              ? 'system'
+              : 'light',
+    );
+  }
+}
+
+ThemeData buildDarkAppTheme() {
+  const bg = Color(0xFF111827);
+  const surface = Color(0xFF1F2937);
+  const surfaceAlt = Color(0xFF273244);
+  const ink = Color(0xFFF5F7FA);
+  const inkSoft = Color(0xFFC8CED8);
+  const muted = Color(0xFFA5AEBB);
+
+  final scheme = ColorScheme.fromSeed(
+    seedColor: AppColors.green,
+    brightness: Brightness.dark,
+  ).copyWith(
+    primary: AppColors.lime,
+    secondary: AppColors.green,
+    surface: surface,
+    onSurface: ink,
+    error: AppColors.loss,
+  );
+
+  final text = GoogleFonts.onestTextTheme().apply(
+    bodyColor: inkSoft,
+    displayColor: ink,
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: bg,
+    textTheme: text,
+    splashFactory: InkSparkle.splashFactory,
+    pageTransitionsTheme: PageTransitionsTheme(builders: {
+      for (final p in TargetPlatform.values)
+        p: const CupertinoPageTransitionsBuilder(),
+    }),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: bg,
+      foregroundColor: ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,

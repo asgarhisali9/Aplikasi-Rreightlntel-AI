@@ -96,7 +96,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenHeader('Buat shipment', subtitle: 'Data & jadwal pengiriman'),
+            const ScreenHeader('Buat pengiriman', subtitle: 'Data & jadwal pengiriman'),
             Expanded(
               child: Form(
                 key: _form,
@@ -182,7 +182,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                     const SizedBox(height: 18),
                     const DemoNote(
                         text:
-                            'Nomor shipment dibuat otomatis dan tersimpan di memori sesi ini.'),
+                            'Nomor pengiriman dibuat otomatis dan tersimpan di memori sesi ini.'),
                   ],
                 ),
               ),
@@ -200,7 +200,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                         borderRadius: BorderRadius.circular(AppRadii.pill)),
                   ),
                   onPressed: _save,
-                  child: const Text('Simpan shipment',
+                  child: const Text('Simpan pengiriman',
                       style:
                           TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
                 ),

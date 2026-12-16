@@ -507,3 +507,31 @@ export PDF/Excel benar-benar menghasilkan file.
   Stat tiles got sparkline + delta chips. Bottom nav redesigned to floating
   labeled capsule (icon-weight active state). De-slopped labels (sentence case).
   Emulator given Pixel 6 device frame.
+- 2026-11-23 — **Gabungkan Shipment dan Finance menjadi satu tab Operasi**.
+  - Bottom navigation utama kini berisi 3 tab: Dashboard, Operasi, dan Insight.
+  - `OperationsScreen` memiliki sub-tab Shipment dan Keuangan.
+  - Repository dan endpoint backend tetap terpisah: `ShipmentRepository` dan
+    `FinanceRepository`, lalu masing-masing memakai route shipments dan finance.
+  - `ShipmentsScreen` mendapat mode `embedded` agar judul ganda tidak tampil
+    saat digunakan di dalam tab Operasi, sementara pencarian, filter, detail,
+    dan aksi tambah tetap tersedia.
+  - Versi klien dinaikkan ke `1.0.2+3`.
+
+- Sub-tab Operasi diubah dari `Shipment` menjadi `Pengiriman` agar copy UI konsisten dengan Bahasa Indonesia.
+
+- Judul layar pembuatan pengiriman diubah dari `Buat shipment` menjadi `Buat pengiriman`.
+
+- Header tab `Operasi` menempatkan tombol tambah pengiriman sejajar dengan pill `Pengiriman` dan `Keuangan`, tetap di kanan atas. Tombol hanya tampil pada tab Pengiriman.
+
+- Pada daftar Pengiriman, kolom pencarian dan pill status tetap berada di atas dan tidak ikut tergulir bersama kartu shipment.
+
+- Layar Ubah Pengiriman dan status pengiriman dilokalkan ke Bahasa Indonesia: `Pemesanan`, `Dalam Perjalanan`, `Tiba`, `Proses Kepabeanan`, `Dikirim`, `Selesai`. Nilai internal shipment tetap memakai status backend Inggris untuk kompatibilitas API.
+
+- Tombol `Buat pengiriman` pada tab Operasi adalah satu pill lime terpadu berisi teks dan ikon plus, tanpa lingkaran ikon terpisah.
+
+- 2026-12-13 — Login demo bawaan dihapus dari layar dan API client; kegagalan autentikasi kini menghentikan navigasi ke aplikasi dan menampilkan pesan. URL server kini divalidasi sebagai HTTP/HTTPS. Unduhan laporan membedakan respons HTTP dari kegagalan koneksi. Test font diperbarui untuk membuang widget tree sebelum selesai.
+- 2026-12-14 — Login menyimpan access/refresh token melalui secure storage, memulihkan sesi saat startup, dan menyediakan logout/refresh. Layar login mendapat aksi aktivasi undangan dan reset kata sandi. Kalkulasi transaksi mata uang menggunakan Decimal. Build release menolak URL HTTP kustom. Status 403 diteruskan sebagai ApiForbiddenException dan tidak lagi dianggap fallback offline diam-diam.
+- 2026-12-16 — Kolom kata sandi pada login, reset kata sandi, dan aktivasi akun mendapat tombol mata untuk menampilkan atau menyembunyikan teks secara interaktif.
+- 2026-12-16 — Label menu navigasi halaman utama diubah dari `Dashboard` menjadi `Beranda` agar konsisten dengan antarmuka Bahasa Indonesia.
+- 2026-12-16 — Pengaturan mendapat pilihan mode tampilan Terang dan Gelap yang tersimpan di perangkat.
+- 2026-12-16 — Perbaikan kurung penutup pada bagian pengelompokan data di `settings_screen.dart` agar file bebas error sintaks.

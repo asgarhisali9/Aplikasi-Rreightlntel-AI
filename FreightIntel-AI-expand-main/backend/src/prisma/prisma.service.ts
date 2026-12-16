@@ -28,4 +28,16 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       'Konteks perusahaan tidak ditemukan pada token. Silakan masuk ulang.',
     );
   }
+
+  /**
+   * Resolves the actor (auditor) details of the authenticated user.
+   */
+  async resolveActor(userId: string): Promise<{ name: string; role: string }> {
+    const user = await this.user.findUnique({
+      where: { id: userId },
+      select: { name: true, role: { select: { name: true } } },
+    });
+    if (!user) throw new ForbiddenException('Pengguna audit tidak ditemukan.');
+    return { name: user.name, role: user.role.name };
+  }
 }

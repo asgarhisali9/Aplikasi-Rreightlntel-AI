@@ -164,14 +164,15 @@ class SettingsRepository {
     });
   }
 
-  void addUser(AppUser u) {
+  Future<Map<String, dynamic>?> addUser(AppUser u) async {
     users.add(u);
-    ApiClient.instance.post('/settings/users', body: {
+    final res = await ApiClient.instance.post('/settings/users', body: {
       'name': u.nama,
       'email': u.email,
       'roleName': u.peran,
       'branchName': u.cabang,
     });
+    return res is Map<String, dynamic> ? res : null;
   }
 
   void addCustomField(CustomField f) {

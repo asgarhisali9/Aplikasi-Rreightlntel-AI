@@ -152,18 +152,23 @@ class _UsersScreenState extends State<UsersScreen> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppRadii.pill)),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     final n = nama.text.trim();
                     if (n.isNotEmpty) {
-                      setState(() => _repo.addUser(AppUser(
-                          n,
-                          email.text.trim().isEmpty
-                              ? '-'
-                              : email.text.trim(),
-                          'Staff',
-                          _repo.branches.first.nama)));
+                      final invited = AppUser(n, email.text.trim(), 'Staff', _repo.branches.first.nama, aktif: false);
+                      final res = await _repo.addUser(invited);
+                      if (!ctx.mounted) return;
+                      Navigator.of(ctx).pop();
+                      final activationToken = res?['activationToken'] as String?;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(activationToken == null
+                            ? 'Undangan disimpan.'
+                            : 'Undangan dibuat. Token aktivasi: $activationToken'),
+                        duration: const Duration(seconds: 8),
+                     ));
+                    } else {
+                      Navigator.of(ctx).pop();
                     }
-                    Navigator.of(ctx).pop();
                   },
                   child: const Text('Undang',
                       style: TextStyle(

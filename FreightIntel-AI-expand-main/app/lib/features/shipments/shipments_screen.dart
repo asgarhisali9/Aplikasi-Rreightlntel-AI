@@ -13,7 +13,9 @@ import 'create_shipment_screen.dart';
 import 'status_chip.dart';
 
 class ShipmentsScreen extends StatefulWidget {
-  const ShipmentsScreen({super.key});
+  final bool embedded;
+
+  const ShipmentsScreen({super.key, this.embedded = false});
 
   @override
   State<ShipmentsScreen> createState() => _ShipmentsScreenState();
@@ -170,24 +172,33 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
 
     final list = _filtered;
     return SafeArea(
-      child: ListView.builder(
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 112),
-        itemCount: list.length + 2, // header + footer
-        itemBuilder: (context, i) {
-          if (i == 0) return _header();
-          if (i == list.length + 1) {
-            return list.isEmpty ? _noResult() : _Footer(end: _end);
-          }
-          final s = list[i - 1];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _ShipmentCard(
-              s,
-              onTap: () => _openDetail(s),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: _header(),
+          ),
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 112),
+              itemCount: list.length + 1,
+              itemBuilder: (context, i) {
+                if (i == list.length) {
+                  return list.isEmpty ? _noResult() : _Footer(end: _end);
+                }
+                final s = list[i];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _ShipmentCard(
+                    s,
+                    onTap: () => _openDetail(s),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -197,13 +208,14 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                    child: Text('Shipments', style: numStyle(size: 22))),
-                _AddButton(onTap: _openCreate),
-              ],
-            ),
+            if (!widget.embedded)
+              Row(
+                children: [
+                  Expanded(
+                      child: Text('Shipments', style: numStyle(size: 22))),
+                  _AddButton(onTap: _openCreate),
+                ],
+              ),
             const SizedBox(height: 12),
             TextField(
               controller: _searchCtrl,
@@ -255,7 +267,7 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
             borderRadius: BorderRadius.circular(AppRadii.pill),
             boxShadow: sel ? null : AppShadows.soft,
           ),
-          child: Text(label,
+          child: Text(label == 'Semua' ? label : shipmentStatusLabel(label),
               style: TextStyle(
                   color: sel ? Colors.white : AppColors.muted,
                   fontSize: 12.5,

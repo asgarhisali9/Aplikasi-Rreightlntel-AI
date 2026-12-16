@@ -45,7 +45,7 @@ export class PermissionsGuard implements CanActivate {
     if (!user.isActive) {
       throw new ForbiddenException('Akun ini sudah dinonaktifkan.');
     }
-    const codes = new Set(
+    const codes = new Set<string>(
       user.role.rolePermissions.map((rp) => rp.permission.code),
     );
     this.cache.set(userId, { codes, exp: Date.now() + PermissionsGuard.ttlMs });

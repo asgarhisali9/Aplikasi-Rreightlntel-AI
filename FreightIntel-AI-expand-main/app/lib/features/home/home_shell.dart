@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../operations/operations_screen.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../shipments/shipments_screen.dart';
-import '../finance/finance_screen.dart';
 import '../insight/insight_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -18,8 +17,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _screens = [
     DashboardScreen(),
-    ShipmentsScreen(),
-    FinanceScreen(),
+    OperationsScreen(),
     InsightScreen(),
   ];
 

@@ -146,6 +146,7 @@ export class ShipmentsService {
       etd?: string;
       eta?: string;
     },
+    actor: { name: string; role: string },
   ) {
     let customer = await this.prisma.customer.findFirst({
       where: {
@@ -185,8 +186,8 @@ export class ShipmentsService {
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Hendra Wijaya',
-        actorRole: 'Owner',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'SHIPMENT',
         entityId: created.id,
         action: 'Membuat shipment baru',
@@ -212,6 +213,7 @@ export class ShipmentsService {
       etd?: string;
       eta?: string;
     },
+    actor: { name: string; role: string },
   ) {
     const existing = await this.prisma.shipment.findFirst({
       where: {
@@ -269,8 +271,8 @@ export class ShipmentsService {
     await this.prisma.auditLog.create({
       data: {
         companyId,
-        actorName: 'Hendra Wijaya',
-        actorRole: 'Owner',
+        actorName: actor.name,
+        actorRole: actor.role,
         entity: 'SHIPMENT',
         entityId: updated.id,
         action: dto.arsip
