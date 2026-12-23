@@ -237,6 +237,39 @@ tabel, jadi selalu cadangkan dulu.
 - CORS produksi dibatasi oleh `CORS_ORIGINS`; bila tidak dikonfigurasi CORS production ditutup.
 - Pembayaran mengirim nominal ke atas dan menolak pembayaran yang melebihi sisa invoice untuk Revenue maupun Cost.
 
+## 13. Status operasional (snapshot 16 Desember 2026)
+
+Catatan ini memindahkan bagian backend dari `STATUS_APLIKASI.md`. Ini adalah
+snapshot historis, bukan verifikasi kondisi saat ini. Aplikasi saat itu cocok
+untuk uji coba internal, demonstrasi, dan pengujian alur bisnis; belum
+direkomendasikan untuk operasi keuangan produksi penuh.
+
+### Yang sudah tersedia saat snapshot
+- PostgreSQL Docker berjalan sehat dengan restart otomatis dan menyimpan data.
+- Backend berhasil dikompilasi; 13 pengujian integrasi backend dilaporkan lulus.
+- Login JWT, aktivasi dan refresh sesi, reset kata sandi, pembayaran, endpoint
+  shipment/transaksi/laporan, RBAC, dan isolasi perusahaan dilaporkan tersedia.
+
+### Penghambat sebelum produksi
+- Konfigurasi masih development: `JWT_SECRET`, `NODE_ENV`, dan password
+  database belum menggunakan konfigurasi produksi; CORS produksi belum
+  disiapkan.
+- Backend dijalankan manual dari terminal. Belum ada HTTPS/domain produksi,
+  layanan Windows atau container backend, monitoring, dan restart otomatis.
+- Database hanya dapat diakses lokal. Volume Docker bukan pengganti prosedur
+  backup dan pemulihan berkala; proses operasionalnya belum ditetapkan.
+- Jangan gunakan sebagai satu-satunya sumber pencatatan keuangan atau untuk
+  data pelanggan produksi sebelum penghambat tersebut ditangani dan diuji.
+
+### Alur undangan dan aktivasi akun (snapshot 16 Desember 2026)
+1. Owner/admin mengundang pengguna dari Pengaturan > Pengguna.
+2. Backend membuat akun nonaktif dan token aktivasi unik.
+3. Karena pengiriman email belum terhubung, token ditampilkan di notifikasi
+   aplikasi untuk diberikan kepada pengguna.
+4. Pengguna memasukkan email, token, dan kata sandi baru pada layar aktivasi.
+   Token berlaku 24 jam dan hanya dapat dipakai sekali; setelah aktivasi,
+   akun dapat digunakan untuk login.
+
 ## Changelog
 - 2026-12-13 — Hardening autentikasi, identitas sesi, validasi bootstrap, CORS, build backend, dan validasi batas pembayaran.
 - 2026-12-14 — `backend/tsconfig.json` menghapus `baseUrl: "./"` yang sudah deprecated pada TypeScript 6. Build backend diverifikasi dengan `npm run build` dan tetap lulus.

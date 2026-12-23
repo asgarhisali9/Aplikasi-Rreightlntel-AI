@@ -1,7 +1,8 @@
 # FreightIntel AI — Frontend (Flutter)
 
-> Living doc of the mobile frontend. **Update this on every frontend change**
-> (see [`../AGENTS.md`](../AGENTS.md) RULE 0). Backend not built; all data is demo.
+> Living doc of the Flutter frontend. **Update this on every frontend change**
+> (see [`../AGENTS.md`](../AGENTS.md) RULE 0). Frontend terhubung ke backend
+> NestJS untuk sejumlah alur; beberapa fitur dan fallback tetap memakai data demo.
 
 ## Mulai dari sini (serah terima)
 
@@ -17,24 +18,29 @@ Kelima bobot (`Onest-Regular.ttf`, `Onest-Medium.ttf`, `Onest-SemiBold.ttf`,
 `lib/main.dart` dan diuji otomatis lewat `test/font_bundle_test.dart`.
 
 ### 2. Keadaan sebenarnya
-Semua modul PRD sudah punya layar (lihat tabel di bawah). Yang **tidak** ada:
-backend, data nyata, persistensi. Semua repository `*_repository.dart` adalah
-demo in-memory; perubahan hilang saat app ditutup. Beberapa fitur sengaja
-berupa simulasi yang menjelaskan dirinya sendiri (Scan invoice, export laporan,
-chat Tanya AI) — itu keputusan sadar, bukan pekerjaan setengah jadi. Jangan
-"memperbaiki"-nya dengan membuatnya seolah berfungsi.
+Semua modul PRD sudah memiliki layar (lihat tabel di bawah), dan sejumlah
+repository memanggil API backend. Data server dapat dipakai untuk alur yang
+sudah terhubung; fallback lokal masih dapat menampilkan data demo saat server
+tidak tersedia. Belum semua layar dan pengaturan tersimpan ke backend.
+
+Scan invoice masih mensimulasikan ekstraksi berkas, dan chat Tanya AI masih
+menggunakan jawaban dari data demo. Jangan menampilkan simulasi tersebut seolah
+sudah memproses berkas atau menjawab berdasarkan data produksi.
 
 ### 3. Lanjutan yang masuk akal
-1. Mulai backend NestJS + PostgreSQL sesuai PRD, lalu ganti isi tiap
-   repository satu per satu. Urutan aman: Shipment -> Revenue/Cost -> Dashboard.
-2. Saat backend masuk: uang = DECIMAL (BR-04), isolasi `company_id`
-   (FR-CMP-05), RBAC dicek di server (FR-USR-03).
+1. Selesaikan penyambungan layar yang masih memakai fallback/demo, terutama
+  alur pengaturan dan pemilihan perusahaan.
+2. Ganti simulasi OCR dan Tanya AI dengan pemrosesan backend yang nyata; tetap
+  beri label yang jelas saat layar menggunakan data demo/offline.
+3. Pertahankan kontrak backend: nilai uang memakai DECIMAL (BR-04), isolasi
+  `company_id` dan RBAC ditegakkan di server (FR-CMP-05, FR-USR-03).
 
 ## Stack
 - **Flutter / Dart**, Material 3.
 - Fonts: `google_fonts` (Onest, SF-like). Icons: `iconsax_plus` (Bold = filled,
   Linear = outline). Motion: `flutter_animate`. Loading: `skeletonizer`.
-- No state-management lib yet; screens use `StatefulWidget` + in-memory repos.
+- No state-management lib yet; screens use `StatefulWidget` and repositories
+  that call `ApiClient` where integrated, with local demo fallbacks in some flows.
 
 ## Run
 - Emulator: AVD **`iphone_13`** (skin iPhone 13 buatan sendiri, 1170x2532
@@ -151,20 +157,26 @@ features/
 | Pengguna | **Pengguna, Peran & izin, Log aktivitas** | FR-USR-01..06 |
 | Custom field | **Kelola custom field** | FR-CF-01..04 |
 
-Yang tersisa bukan layar baru, melainkan **sambungan ke backend**: data nyata,
-isolasi `company_id` di server (FR-CMP-05), RBAC dicek server (FR-USR-03),
-AI benar-benar membaca data (FR-AI-05), OCR benar-benar membaca berkas, dan
-export PDF/Excel benar-benar menghasilkan file.
+Yang tersisa terutama penyelesaian alur, bukan layar baru: memastikan setiap
+fitur yang belum terhubung menyimpan dan membaca data server, Tanya AI benar-
+benar membaca data perusahaan (FR-AI-05), OCR memproses berkas, serta
+perusahaan aktif memfilter data modul. Isolasi tenant dan RBAC sudah ditegakkan
+di backend; frontend perlu menangani respons akses dan kegagalan server dengan
+jelas.
 
 ## Known debt / audit items
-- Semua data masih in-memory (demo): shipment, transaksi, pembayaran, pengaturan,
-  pengguna, izin, custom field, cabang, dan status/arsip hilang saat aplikasi
-  ditutup — menunggu penyambungan ke backend NestJS + PostgreSQL.
-- Insight: analisis & jawaban chat berbasis pencocokan kata kunci data demo.
-  Riwayat chat hilang saat layar ditutup.
+- Fallback offline pada beberapa repository menggunakan data demo; perubahan
+  yang belum berhasil disimpan ke server dapat hilang saat aplikasi ditutup.
+- Chat Tanya AI masih menghasilkan jawaban contoh dari data demo; riwayat chat
+  hilang saat layar ditutup.
 - Scan invoice mensimulasikan ekstraksi berkas (hasil bisa dikoreksi & disimpan).
-- Export PDF/Excel belum menghasilkan file fisik; sheet menjelaskan alasannya.
-- Pindah perusahaan baru mengganti konteks label; data modul belum difilter dari server.
+- Beberapa tampilan pengaturan masih belum sepenuhnya tersimpan ke backend.
+- Pindah perusahaan baru mengganti konteks label; data modul belum difilter dari
+  server berdasarkan perusahaan aktif.
+- Snapshot 16 Desember 2026 melaporkan pengujian Flutter lulus, build web
+  release berhasil, dan belum ada error produksi Flutter yang diketahui. Catatan
+  yang sama menyebut warning analyzer serta kompatibilitas WebAssembly yang
+  belum lengkap; verifikasi ulang sebelum rilis.
 
 ## Done (recent audit fixes)
 - Seluruh 12 modul PRD (24 layar) lengkap dengan **0 `shortcut:` debt**: `CreateShipmentScreen` & `EditShipmentScreen` kini mencakup Kontainer + Jadwal ETD/ETA (`FR-SHP-01`), `RecordTransactionScreen` mendukung multi-mata uang (`IDR`/`USD`/`SGD`) + kurs ke IDR base (`BR-05`) & `No. Invoice` + pre-select shipment dari Detail, dan `NotificationScreen` mencakup keempat pengingat (`FR-NOT-01..05` termasuk kas rendah) + tombol `Baca semua`.
